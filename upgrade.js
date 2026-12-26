@@ -4,11 +4,24 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const root = document.documentElement;
 root.classList.add("scroll-story");
 
+/* ---------- Same layout on every phone: text follows the card, not the screen ---------- */
+const toCard = (rules) => [...rules].forEach((r) => {
+  if (r.cssRules) toCard(r.cssRules);
+  const f = r.style?.fontSize;
+  if (f?.includes("vw")) r.style.fontSize = f.replace("vw", "cqw");
+});
+$$("style").forEach((el) => toCard(el.sheet.cssRules));
+
 /* ---------- UI polish ---------- */
 const style = document.createElement("style");
 style.textContent = `
 .story-stage{min-height:750vh;min-height:750svh}
-.invitation-frame{container-type:inline-size}
+.invitation-frame{container-type:inline-size;position:absolute;left:50%;top:50%;width:400px!important;height:712px}
+.cel-actions{gap:8px;margin-top:10px}
+.snap{position:absolute;left:0;width:1px;height:1px;scroll-snap-align:start;scroll-snap-stop:always}
+@media (pointer:coarse){html{scroll-snap-type:y mandatory}}
+@media (max-width:600px){.music-toggle{width:40px;height:40px}.dots{right:0}.dots button{width:18px}}
+html,body{overflow-x:clip}
 .invocation,.family-line,.eyebrow,.cel-kicker,.cel-date,.moments-kicker{font-size:clamp(9px,2.7cqw,12px)}
 .blessing,.invite-copy,.cel-desc,.cel-venue{font-size:clamp(11px,3.2cqw,14px)}
 .parent-line,.cel-city,.cel-dress,.finale-credit{font-size:clamp(9.5px,2.7cqw,12px)}
@@ -61,6 +74,15 @@ nav.className = "dots";
 nav.setAttribute("aria-label", "Invitation sections");
 document.body.append(nav);
 
+const snaps = stops.map(() => {
+  const m = document.createElement("i");
+  m.className = "snap";
+  m.setAttribute("aria-hidden", "true");
+  stage.append(m);
+  return m;
+});
+let fit = 1;
+
 let top = 0, range = 1, target = 0, current = 0, raf = 0, last = 0, active = -1;
 const goTo = (p) => window.scrollTo({ top: top + p * range, behavior: reduced.matches ? "auto" : "smooth" });
 const dots = stops.map(([label, p]) => {
@@ -86,7 +108,7 @@ function render(p) {
   show(cue, 1 - ramp(p, .02, .06));
   show(invite, open);
   invite.style.transform = still ? "none" : `scale(${.94 + open * .06})`;
-  frame.style.transform = still ? "none" : `translateY(${-8 * p}px)`;
+  frame.style.transform = `translate(-50%,-50%) scale(${fit})`;
   show(ganesh, 1 - ramp(p, .25, .30));
   ganesh.style.transform = `translate(-50%,${still ? 0 : -24 * p}px)`;
   show(hint, open * (1 - ramp(p, .11, .16)));
@@ -118,6 +140,8 @@ function onScroll() {
 function measure() {
   top = stage.offsetTop;
   range = Math.max(1, stage.offsetHeight - viewport.offsetHeight);
+  fit = Math.min(innerWidth / 400, viewport.offsetHeight / 712, 1.2);
+  snaps.forEach((m, i) => m.style.top = `${stops[i][1] * range}px`);
   target = current = clamp((scrollY - top) / range);
   render(current);
 }
